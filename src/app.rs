@@ -1,8 +1,9 @@
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::{
-    ActiveTheme, Icon, Sizable, Theme, ThemeMode,
+    ActiveTheme, Icon, Sizable, Theme, ThemeMode, WindowExt,
     button::{Button, ButtonVariants as _},
     h_flex,
+    notification::Notification,
     text::TextView,
     v_flex,
 };
@@ -13,9 +14,12 @@ use gpui_kit::{
 use std::{path::PathBuf, sync::Arc};
 
 use crate::i18n::tr;
+use crate::models::config::AppConfig;
 use crate::views::ui;
 use crate::views::{files_preview::FilesPreviewView, install::InstallView, packages::PackagesView};
 use gpui_kit::assets::IconName;
+
+struct PackageOperationCloseNotice;
 
 pub struct AppView {
     active_tab: usize,
@@ -43,6 +47,27 @@ impl AppView {
         let install_view =
             cx.new(|cx| InstallView::new(window, initial_deb_path, initial_auto_close, cx));
         let files_preview_view = cx.new(|cx| FilesPreviewView::new(window, cx));
+
+        let install_weak = install_view.downgrade();
+        window.on_window_should_close(cx, move |window, cx| {
+            let message = install_weak
+                .upgrade()
+                .and_then(|view| view.read(cx).close_blocked_message());
+            if let Some(message) = message {
+                window.push_notification(
+                    Notification::info(tr(message)).id::<PackageOperationCloseNotice>(),
+                    cx,
+                );
+                return false;
+            }
+
+            let bounds = window.bounds();
+            let mut config = AppConfig::load();
+            config.width = f32::from(bounds.size.width);
+            config.height = f32::from(bounds.size.height);
+            config.save();
+            true
+        });
 
         // Reload after successful installs and all removal attempts.
         {

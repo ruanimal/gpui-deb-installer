@@ -35,6 +35,7 @@ pub enum InstallState {
         info: DebInfo,
         /// Version already installed on the system, if any.
         installed_version: Option<String>,
+        install_recommends: bool,
         /// Whether uninstalling this package should also purge its configuration.
         purge: bool,
     },
@@ -213,6 +214,15 @@ impl InstallView {
             )
     }
 
+    /// Returns the notice for a close request during a package transaction.
+    pub fn close_blocked_message(&self) -> Option<&'static str> {
+        match self.state {
+            InstallState::Installing { .. } => Some("install.close_during_install"),
+            InstallState::Uninstalling { .. } => Some("install.close_during_uninstall"),
+            _ => None,
+        }
+    }
+
     fn load_deb_file(&mut self, path: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_busy() {
             return;
@@ -294,8 +304,13 @@ impl InstallView {
     }
 
     fn install_package(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let (path, info) = match &self.state {
-            InstallState::FileSelected { path, info, .. } => (path.clone(), info.clone()),
+        let (path, info, install_recommends) = match &self.state {
+            InstallState::FileSelected {
+                path,
+                info,
+                install_recommends,
+                ..
+            } => (path.clone(), info.clone(), *install_recommends),
             _ => return,
         };
 
@@ -317,9 +332,9 @@ impl InstallView {
 
             // Background: run command, stream lines to log_tx
             let path_bg = path.clone();
-            let result_task = cx
-                .background_executor()
-                .spawn(async move { dpkg::install_deb_streaming(path_bg, log_tx) });
+            let result_task = cx.background_executor().spawn(async move {
+                dpkg::install_deb_streaming(path_bg, install_recommends, log_tx)
+            });
 
             // Foreground: receive lines and update UI in real-time
             while let Ok(line) = log_rx.recv().await {
@@ -677,18 +692,20 @@ impl Render for InstallView {
                     render_loading_info(path.to_string_lossy().to_string(), cx)
                 }
                 InstallState::FileSelected {
-                    path,
                     info,
                     installed_version,
+                    install_recommends,
                     purge,
-                } => {
-                    let path_s = path.to_string_lossy().to_string();
-                    let iv = installed_version.clone();
-                    let auto_close = self.auto_close;
-                    // SAFETY: borrowing different fields simultaneously is allowed
-                    let inputs = &self.info_inputs;
-                    render_file_selected(path_s, info, iv, auto_close, *purge, inputs, cx)
-                }
+                    ..
+                } => render_file_selected(
+                    info,
+                    installed_version.clone(),
+                    self.auto_close,
+                    *install_recommends,
+                    *purge,
+                    &self.info_inputs,
+                    cx,
+                ),
                 InstallState::Installing { info, log } => {
                     let list_state = self.log_list_state.clone();
                     render_with_log(
@@ -875,6 +892,7 @@ async fn load_deb_async(
                     path: p,
                     info: info.clone(),
                     installed_version,
+                    install_recommends: true,
                     purge: false,
                 };
                 cx.notify();
@@ -964,10 +982,10 @@ fn render_loading_info(path: String, cx: &App) -> gpui_kit::AnyElement {
 }
 
 fn render_file_selected(
-    _path: String,
     info: &DebInfo,
     installed_version: Option<String>,
     auto_close: bool,
+    install_recommends: bool,
     purge: bool,
     inputs: &InfoInputs,
     cx: &mut Context<InstallView>,
@@ -1136,6 +1154,20 @@ fn render_file_selected(
                         .min_w_0()
                         .flex_wrap()
                         .gap_2()
+                        .child(
+                            Checkbox::new("install-recommends")
+                                .label(tr("install.action.install_recommends"))
+                                .checked(install_recommends)
+                                .on_click(cx.listener(|view, checked: &bool, _, cx| {
+                                    if let InstallState::FileSelected {
+                                        install_recommends, ..
+                                    } = &mut view.state
+                                    {
+                                        *install_recommends = *checked;
+                                        cx.notify();
+                                    }
+                                })),
+                        )
                         .child(
                             Checkbox::new("auto-close-cb")
                                 .label(tr("install.action.auto_close"))

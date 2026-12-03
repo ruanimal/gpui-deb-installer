@@ -29,6 +29,8 @@ install:
   idle_hint: "Drop a .deb package here, or browse your files"
   inspect_hint: "Review package details before making changes to your system"
   progress_hint: "Authentication may be required. You can follow the output below."
+  close_during_install: "Installation is in progress. Please wait for it to finish. You can minimize the window in the meantime."
+  close_during_uninstall: "Uninstallation is in progress. Please wait for it to finish. You can minimize the window in the meantime."
   copy_output: "Copy output"
   no_output: "No output for this operation."
   select_deb_package: "Select .deb package"
@@ -63,6 +65,7 @@ install:
     cancel: *cancel
     back: "Back"
     open_app: "Open App"
+    install_recommends: "Install recommended packages"
     auto_close: "Close after install"
   field:
     package: *package

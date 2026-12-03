@@ -29,6 +29,8 @@ install:
   idle_hint: "将 .deb 软件包拖到这里，或从文件中选择"
   inspect_hint: "先查看软件包信息，再决定是否安装"
   progress_hint: "可能需要授权认证，可在下方查看实时输出。"
+  close_during_install: "正在安装软件包，请等待完成。你可以先最小化窗口。"
+  close_during_uninstall: "正在卸载软件包，请等待完成。你可以先最小化窗口。"
   copy_output: "复制日志"
   no_output: "本次操作没有日志输出。"
   select_deb_package: "选择 .deb 包"
@@ -63,6 +65,7 @@ install:
     cancel: *cancel
     back: "返回"
     open_app: "打开应用"
+    install_recommends: "安装推荐依赖"
     auto_close: "安装后自动关闭"
   field:
     package: *package

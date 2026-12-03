@@ -13,7 +13,7 @@ pub fn check_pkexec() -> bool {
 }
 
 /// Builds a local package install that also reinstalls an already installed version.
-fn install_deb_command(path: &Path) -> Command {
+fn install_deb_command(path: &Path, install_recommends: bool) -> Command {
     let mut command = Command::new("pkexec");
     command
         .args([
@@ -26,14 +26,22 @@ fn install_deb_command(path: &Path) -> Command {
             "--allow-downgrades",
             "--reinstall",
         ])
+        .arg(if install_recommends {
+            "--install-recommends"
+        } else {
+            "--no-install-recommends"
+        })
         .arg(path);
     command
 }
 
-/// Runs `pkexec apt-get install -y --allow-downgrades --reinstall <path>` and streams its output.
-/// apt-get resolves dependencies, allows downgrades, and unpacks same-version packages again.
-pub fn install_deb_streaming(path: PathBuf, log_tx: async_channel::Sender<String>) -> Result<()> {
-    let mut child = install_deb_command(&path)
+/// Runs the privileged apt-get install and streams its output.
+pub fn install_deb_streaming(
+    path: PathBuf,
+    install_recommends: bool,
+    log_tx: async_channel::Sender<String>,
+) -> Result<()> {
+    let mut child = install_deb_command(&path, install_recommends)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -187,7 +195,7 @@ mod tests {
         for directory in ["sources.list.d", "lists/partial", "archives/partial"] {
             std::fs::create_dir_all(root.path().join(directory)).unwrap();
         }
-        let install = install_deb_command(&deb);
+        let install = install_deb_command(&deb, true);
         assert_eq!(install.get_program(), "pkexec");
         let args = install.get_args().collect::<Vec<_>>();
         assert_eq!(&args[..4], ["stdbuf", "-oL", "-eL", "apt-get"]);
@@ -226,6 +234,23 @@ mod tests {
                 "installed: {installed:?}\n{stdout}"
             );
             assert!(stdout.contains("Inst reinstall-test"), "{stdout}");
+        }
+    }
+
+    #[test]
+    fn install_command_sets_recommends_explicitly() {
+        let path = Path::new("/tmp/example package.deb");
+        for (install_recommends, expected) in [
+            (true, "--install-recommends"),
+            (false, "--no-install-recommends"),
+        ] {
+            let command = install_deb_command(path, install_recommends);
+            let flags: Vec<_> = command
+                .get_args()
+                .filter(|arg| *arg == "--install-recommends" || *arg == "--no-install-recommends")
+                .collect();
+            assert_eq!(flags, [expected]);
+            assert_eq!(command.get_args().last(), Some(path.as_os_str()));
         }
     }
 

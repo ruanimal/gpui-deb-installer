@@ -62,20 +62,7 @@ fn main() {
                     ..Default::default()
                 },
                 cx,
-                |window, cx| {
-                    // Save window size + settings when the user closes the window
-                    window.on_window_should_close(cx, |window, _cx| {
-                        let b = window.bounds();
-                        // auto_close is saved immediately on toggle; only update size here
-                        let mut cfg = AppConfig::load();
-                        cfg.width = f32::from(b.size.width);
-                        cfg.height = f32::from(b.size.height);
-                        cfg.save();
-                        true
-                    });
-
-                    cx.new(|cx| AppView::new(window, deb_path.clone(), initial_auto_close, cx))
-                },
+                |window, cx| cx.new(|cx| AppView::new(window, deb_path, initial_auto_close, cx)),
             )
             .unwrap();
 
