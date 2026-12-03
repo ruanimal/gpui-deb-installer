@@ -628,19 +628,34 @@ impl InstallView {
 
     /// Returns Markdown content for the Dependencies tab.
     pub fn deps_markdown(&self) -> String {
-        match &self.state {
-            InstallState::FileSelected { info, .. } => {
-                if info.depends.is_empty() {
-                    tr("install.no_dependencies_markdown")
-                } else {
-                    info.depends
-                        .iter()
-                        .map(|d| format!("- {}", d))
-                        .collect::<Vec<_>>()
-                        .join("\n")
+        let InstallState::FileSelected { info, .. } = &self.state else {
+            return tr("install.dependencies_hint_markdown");
+        };
+
+        let sections = [
+            ("install.required_dependencies", &info.required_dependencies),
+            (
+                "install.recommended_dependencies",
+                &info.recommended_dependencies,
+            ),
+        ];
+        let markdown = sections
+            .into_iter()
+            .filter(|(_, dependencies)| !dependencies.is_empty())
+            .map(|(title, dependencies)| {
+                let mut section = format!("### {}\n\n", tr(title));
+                for dependency in dependencies {
+                    section.push_str(&format!("- `{dependency}`\n"));
                 }
-            }
-            _ => tr("install.dependencies_hint_markdown"),
+                section
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        if markdown.is_empty() {
+            tr("install.no_dependencies_markdown")
+        } else {
+            markdown
         }
     }
 }

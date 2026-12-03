@@ -38,6 +38,8 @@ install:
   package_uninstalled: "Package uninstalled successfully '%{pkg}'."
   packages_uninstalled: "Successfully uninstalled %{count} selected packages."
   uninstall_failed: "Uninstall failed."
+  required_dependencies: "Required dependencies"
+  recommended_dependencies: "Recommended dependencies"
   no_dependencies_markdown: "_No dependencies._"
   dependencies_hint_markdown: "_Select a .deb file in the **Install** tab to view its dependencies._"
   installing: "Installing '%{pkg}'..."

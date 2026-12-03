@@ -88,15 +88,19 @@ fn parse_control_fields(text: &str) -> Result<DebInfo> {
         .and_then(|s| s.parse::<u64>().ok())
         .unwrap_or(0);
 
-    let depends = fields
-        .get("depends")
-        .map(|s| {
-            s.split(',')
-                .map(|d| d.trim().to_string())
-                .filter(|d| !d.is_empty())
-                .collect()
-        })
-        .unwrap_or_default();
+    let relationships = |field| {
+        fields
+            .get(field)
+            .into_iter()
+            .flat_map(|value| value.split(','))
+            .map(str::trim)
+            .filter(|dependency| !dependency.is_empty())
+            .map(|dependency| dependency.replace('\n', " "))
+    };
+    let required_dependencies = relationships("pre-depends")
+        .chain(relationships("depends"))
+        .collect();
+    let recommended_dependencies = relationships("recommends").collect();
 
     Ok(DebInfo {
         name,
@@ -104,8 +108,50 @@ fn parse_control_fields(text: &str) -> Result<DebInfo> {
         architecture,
         description,
         installed_size_kb,
-        depends,
+        required_dependencies,
+        recommended_dependencies,
         maintainer,
         section,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_control_fields;
+
+    #[test]
+    fn classifies_dependencies_and_preserves_alternatives() {
+        let info = parse_control_fields(concat!(
+            " Package: dependency-test\n",
+            " Pre-Depends: preflight (>= 1.0)\n",
+            " Depends: libcore:any (>= 2.0) |\n",
+            "  libcompat, helper\n",
+            " Recommends: viewer | alternate-viewer,\n",
+            "  docs (<< 3.0)\n",
+            " Suggests: extra-tools\n",
+        ))
+        .unwrap();
+
+        assert_eq!(
+            info.required_dependencies,
+            [
+                "preflight (>= 1.0)",
+                "libcore:any (>= 2.0) | libcompat",
+                "helper"
+            ]
+        );
+        assert_eq!(
+            info.recommended_dependencies,
+            ["viewer | alternate-viewer", "docs (<< 3.0)"]
+        );
+    }
+
+    #[test]
+    fn keeps_recommendations_when_required_fields_are_missing() {
+        let info =
+            parse_control_fields(" Package: dependency-test\n Recommends: viewer\n").unwrap();
+
+        assert!(info.required_dependencies.is_empty());
+        assert_eq!(info.recommended_dependencies, ["viewer"]);
+    }
 }

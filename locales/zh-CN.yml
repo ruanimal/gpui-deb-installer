@@ -38,6 +38,8 @@ install:
   package_uninstalled: "软件包卸载成功 '%{pkg}'。"
   packages_uninstalled: "已成功卸载所选的 %{count} 个软件包。"
   uninstall_failed: "卸载失败。"
+  required_dependencies: "必需依赖"
+  recommended_dependencies: "推荐依赖"
   no_dependencies_markdown: "_无依赖项。_"
   dependencies_hint_markdown: "_请在**安装**标签页中选择一个 .deb 文件以查看依赖。_"
   installing: "正在安装 '%{pkg}'..."

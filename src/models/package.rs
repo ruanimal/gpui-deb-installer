@@ -8,7 +8,8 @@ pub struct DebInfo {
     pub architecture: String,
     pub description: String,
     pub installed_size_kb: u64,
-    pub depends: Vec<String>,
+    pub required_dependencies: Vec<String>,
+    pub recommended_dependencies: Vec<String>,
     pub maintainer: String,
     pub section: Option<String>,
 }
